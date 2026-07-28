@@ -1,0 +1,174 @@
+# ============================================================
+# 智能客服系统 - 默认配置文件
+# ============================================================
+
+# 实验随机种子
+seed: 42
+
+# -------------------- 服务器配置 --------------------
+server:
+  # 服务监听主机地址
+  host: "0.0.0.0"
+  # 服务监听端口
+  port: 5000
+  # 是否开启调试模式
+  debug: false
+  # 是否启用跨域支持
+  enable_cors: true
+  # 跨域允许的源（*表示允许所有）
+  cors_origins: "*"
+
+# -------------------- 设备配置 --------------------
+device:
+  # 计算设备：auto/cuda/cuda:0/mps/cpu
+  type: "auto"
+  # GPU设备ID（当type为cuda时使用）
+  gpu_id: 0
+
+# -------------------- 模型配置 --------------------
+model:
+  # 基础预训练模型路径（BERT类模型）
+  base_model_path: "bert-base-chinese"
+  # 意图识别模型路径
+  intent_model_path: "saved_models/intent_model"
+  # 命名实体识别模型路径
+  ner_model_path: "saved_models/ner_model"
+  # 语义相似度模型路径（sentence-transformers）
+  sentence_model_path: "saved_models/sentence_model"
+  # 意图分类标签数
+  intent_num_labels: 10
+  # NER标签数（BIO标注）
+  ner_num_labels: 30
+  # 最大序列长度
+  max_seq_length: 128
+  # 模型批量推理大小
+  batch_size: 32
+
+# -------------------- 阈值配置 --------------------
+threshold:
+  # 意图识别置信度阈值（低于此阈值走兜底流程）
+  intent_confidence: 0.7
+  # FAQ语义检索相似度阈值
+  faq_similarity: 0.75
+  # 知识库文档检索相似度阈值
+  doc_similarity: 0.6
+  # BM25关键词检索分数阈值
+  bm25_score: 5.0
+  # 多轮对话超时时间（秒）
+  conversation_timeout: 300
+
+# -------------------- 路径配置 --------------------
+paths:
+  # 意图识别训练数据目录
+  intent_data_dir: "data/intent_data"
+  # NER训练数据目录
+  ner_data_dir: "data/ner_data"
+  # FAQ数据目录
+  faq_data_dir: "data/faq_data"
+  # 知识库文档目录
+  docs_dir: "data/docs"
+  # 模型保存目录
+  saved_model_dir: "saved_models"
+  # 向量数据库目录
+  vector_db_dir: "vector_db"
+  # 日志目录
+  log_dir: "logs"
+  # Web模板目录
+  template_dir: "web/templates"
+  # 静态资源目录
+  static_dir: "web/static"
+
+# -------------------- 检索配置 --------------------
+retrieval:
+  # 是否启用混合检索（BM25 + 向量检索）
+  hybrid_search: true
+  # BM25检索结果权重
+  bm25_weight: 0.3
+  # 向量检索结果权重
+  vector_weight: 0.7
+  # 召回Top K数量
+  top_k: 5
+  # 向量数据库类型：faiss
+  vector_db_type: "faiss"
+  # 向量维度（与sentence-transformers输出一致）
+  vector_dim: 768
+
+# -------------------- 训练配置 --------------------
+training:
+  # 训练轮数
+  epochs: 10
+  # 学习率
+  lr: 2.0e-5
+  # 权重衰减
+  weight_decay: 1.0e-4
+  # 训练批次大小
+  train_batch_size: 16
+  # 验证批次大小
+  eval_batch_size: 32
+  # 梯度累积步数
+  gradient_accumulation_steps: 1
+  #  warmup步数比例
+  warmup_ratio: 0.1
+  # 最大梯度裁剪
+  max_grad_norm: 1.0
+  # 保存检查点间隔（步数）
+  save_steps: 500
+  # 日志记录间隔（步数）
+  logging_steps: 100
+  # 是否使用混合精度训练
+  fp16: false
+
+# -------------------- 对话配置 --------------------
+conversation:
+  # 是否启用多轮对话
+  enable_multi_turn: true
+  # 最大对话历史轮数
+  max_history_turns: 5
+  # 是否启用上下文理解
+  enable_context: true
+  # 兜底回复
+  fallback_response: "抱歉，我不太理解您的问题，请您换一种方式描述，或者联系人工客服。"
+  # 欢迎语
+  welcome_message: "您好！我是智能客服助手，请问有什么可以帮您的？"
+
+# -------------------- 日志配置 --------------------
+logging:
+  # 日志级别：DEBUG, INFO, WARNING, ERROR
+  level: "INFO"
+  # 是否输出到文件
+  enable_file: true
+  # 控制台日志级别
+  console_level: "INFO"
+  # 文件日志级别
+  file_level: "DEBUG"
+
+# -------------------- FAQ配置 --------------------
+faq:
+  # FAQ数据文件名
+  data_file: "faq.csv"
+  # 问题列名
+  question_col: "question"
+  # 答案列名
+  answer_col: "answer"
+  # 分类列名
+  category_col: "category"
+
+# -------------------- NER配置 --------------------
+ner:
+  # 实体标签列表
+  entity_labels:
+    - "O"
+    - "B-PERSON"
+    - "I-PERSON"
+    - "B-ORG"
+    - "I-ORG"
+    - "B-PRODUCT"
+    - "I-PRODUCT"
+    - "B-TIME"
+    - "I-TIME"
+    - "B-LOCATION"
+    - "I-LOCATION"
+    - "B-ORDER_ID"
+    - "I-ORDER_ID"
+    - "B-PHONE"
+    - "I-PHONE"

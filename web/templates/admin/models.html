@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}模型状态 - 智能客服系统管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h2 class="page-title"><i class="bi bi-cpu me-2"></i>模型状态</h2>
+        <p class="page-subtitle">查看AI模型加载状态和系统配置</p>
+    </div>
+    <button class="btn btn-primary" id="btnReloadModels">
+        <i class="bi bi-arrow-repeat me-1"></i>重新加载模型
+    </button>
+</div>
+
+<!-- 整体状态卡片 -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body py-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div id="overallStatusIcon" class="stat-icon" style="width: 56px; height: 56px; font-size: 1.75rem;">
+                            <i class="bi bi-cpu"></i>
+                        </div>
+                        <div>
+                            <h5 class="mb-1" id="overallStatusTitle">正在检查状态...</h5>
+                            <p class="text-muted mb-0" id="overallStatusDesc">请稍候，正在获取模型状态信息</p>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <div class="small text-muted mb-1">计算设备</div>
+                        <div class="fw-bold fs-5" id="deviceInfo">--</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 模型状态卡片组 -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100" id="cardIntentModel">
+            <div class="card-body text-center py-4">
+                <div class="display-5 mb-3">
+                    <i class="bi bi-tags text-secondary" id="iconIntentModel"></i>
+                </div>
+                <h6 class="fw-semibold">意图识别模型</h6>
+                <p class="small text-muted mb-2" id="intentModelName">--</p>
+                <div id="intentModelStatus">
+                    <span class="badge bg-secondary">检查中</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100" id="cardNerModel">
+            <div class="card-body text-center py-4">
+                <div class="display-5 mb-3">
+                    <i class="bi bi-person-badge text-secondary" id="iconNerModel"></i>
+                </div>
+                <h6 class="fw-semibold">NER实体模型</h6>
+                <p class="small text-muted mb-2" id="nerModelName">--</p>
+                <div id="nerModelStatus">
+                    <span class="badge bg-secondary">检查中</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100" id="cardVectorModel">
+            <div class="card-body text-center py-4">
+                <div class="display-5 mb-3">
+                    <i class="bi bi-vector-pen text-secondary" id="iconVectorModel"></i>
+                </div>
+                <h6 class="fw-semibold">向量模型</h6>
+                <p class="small text-muted mb-2" id="vectorModelName">--</p>
+                <div id="vectorModelStatus">
+                    <span class="badge bg-secondary">检查中</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm h-100" id="cardIndex">
+            <div class="card-body text-center py-4">
+                <div class="display-5 mb-3">
+                    <i class="bi bi-diagram-3 text-secondary" id="iconIndex"></i>
+                </div>
+                <h6 class="fw-semibold">向量索引</h6>
+                <p class="small text-muted mb-2" id="indexInfo">--</p>
+                <div id="indexStatus">
+                    <span class="badge bg-secondary">检查中</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 配置信息 -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3">
+                <h5 class="mb-0"><i class="bi bi-sliders me-2 text-primary"></i>阈值配置</h5>
+            </div>
+            <div class="card-body" id="thresholdsBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模型路径信息 -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3">
+                <h5 class="mb-0"><i class="bi bi-folder me-2 text-info"></i>模型路径</h5>
+            </div>
+            <div class="card-body" id="modelPathsBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计信息 -->
+<div class="row g-4 mt-2">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 py-3">
+                <h5 class="mb-0"><i class="bi bi-bar-chart me-2 text-success"></i>数据统计</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3 col-6 mb-3 mb-md-0">
+                        <div class="stat-value text-primary" id="statFaqCount">--</div>
+                        <div class="stat-label">知识库条目</div>
+                    </div>
+                    <div class="col-md-3 col-6 mb-3 mb-md-0">
+                        <div class="stat-value text-success" id="statActiveSessions">--</div>
+                        <div class="stat-label">活跃会话</div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="stat-value text-info" id="statVectorDim">--</div>
+                        <div class="stat-label">向量维度</div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="stat-value text-warning" id="statDevice">--</div>
+                        <div class="stat-label">运行设备</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+$(document).ready(function() {
+    loadModelStatus();
+
+    $('#btnReloadModels').on('click', function() {
+        reloadModels();
+    });
+
+    function loadModelStatus() {
+        $.ajax({
+            url: '/api/model/status',
+            method: 'GET',
+            success: function(res) {
+                if (res.code === 0) {
+                    renderModelStatus(res.data);
+                } else {
+                    showToast(res.msg || '获取模型状态失败', 'danger');
+                    setOverallStatus(false, '状态获取失败', res.msg || '请检查服务是否正常运行');
+                }
+            },
+            error: function() {
+                setOverallStatus(false, '无法连接服务器', '请检查后端服务是否启动');
+            }
+        });
+    }
+
+    function setOverallStatus(loaded, title, desc) {
+        const $icon = $('#overallStatusIcon');
+        const $title = $('#overallStatusTitle');
+        const $desc = $('#overallStatusDesc');
+
+        if (loaded) {
+            $icon.removeClass('bg-light text-secondary').addClass('bg-success text-white');
+            $icon.find('i').attr('class', 'bi bi-check-circle-fill');
+            $title.text(title).removeClass('text-danger').addClass('text-success');
+        } else {
+            $icon.removeClass('bg-success text-white').addClass('bg-danger text-white');
+            $icon.find('i').attr('class', 'bi bi-exclamation-triangle-fill');
+            $title.text(title).removeClass('text-success').addClass('text-danger');
+        }
+        $desc.text(desc);
+    }
+
+    function renderModelStatus(data) {
+        const allLoaded = data.all_models_loaded;
+        const device = data.device || 'cpu';
+        const cudaAvailable = device.includes('cuda');
+
+        // 整体状态
+        if (allLoaded) {
+            setOverallStatus(true, '所有模型已加载', '系统运行正常，可以提供服务');
+        } else {
+            setOverallStatus(false, '部分模型未加载', '请点击"重新加载模型"按钮加载模型');
+        }
+
+        // 设备信息
+        $('#deviceInfo').html(
+            `<span class="badge ${cudaAvailable ? 'bg-success' : 'bg-secondary'} fs-6">
+                <i class="bi bi-${cudaAvailable ? 'gpu-card' : 'cpu'} me-1"></i>${device.toUpperCase()}
+            </span>`
+        );
+        $('#statDevice').text(device.toUpperCase());
+
+        // 意图模型状态
+        updateModelCard('Intent', data.intent_model_loaded, data.model_names?.intent_model);
+        // NER模型状态
+        updateModelCard('Ner', data.ner_model_loaded, data.model_names?.ner_model);
+        // 向量模型状态
+        updateModelCard('Vector', data.vector_model_loaded, data.model_names?.vector_model);
+        // 索引状态
+        updateIndexCard(data.index_loaded, data.vector_dim);
+
+        // 统计数据
+        $('#statFaqCount').text(data.faq_count || 0);
+        $('#statActiveSessions').text(data.active_sessions || 0);
+        $('#statVectorDim').text(data.vector_dim || 768);
+
+        // 阈值配置
+        renderThresholds(data.thresholds || {});
+
+        // 模型路径
+        renderModelPaths(data.model_names || {});
+    }
+
+    function updateModelCard(prefix, loaded, name) {
+        const $card = $(`#card${prefix}Model`);
+        const $icon = $(`#icon${prefix}Model`);
+        const $name = $(`#${prefix.toLowerCase()}ModelName`);
+        const $status = $(`#${prefix.toLowerCase()}ModelStatus`);
+
+        if (loaded) {
+            $card.removeClass('border-danger').addClass('border-success border');
+            $icon.removeClass('text-secondary text-danger').addClass('text-success');
+            $icon.attr('class', $icon.attr('class').replace('bi-x-circle', 'bi-check-circle').replace('bi-', ''));
+            $icon[0].className = $icon[0].className.replace(/text-\w+/g, 'text-success');
+            if (prefix === 'Intent') $icon.attr('class', 'bi bi-tags-fill text-success');
+            else if (prefix === 'Ner') $icon.attr('class', 'bi bi-person-badge-fill text-success');
+            else if (prefix === 'Vector') $icon.attr('class', 'bi bi-vector-pen text-success');
+            $status.html('<span class="status-badge loaded"><span class="status-dot loaded"></span>已加载</span>');
+        } else {
+            $card.removeClass('border-success').addClass('border-danger border');
+            if (prefix === 'Intent') $icon.attr('class', 'bi bi-tags text-danger');
+            else if (prefix === 'Ner') $icon.attr('class', 'bi bi-person-badge text-danger');
+            else if (prefix === 'Vector') $icon.attr('class', 'bi bi-vector-pen text-danger');
+            $status.html('<span class="status-badge unloaded"><span class="status-dot unloaded"></span>未加载</span>');
+        }
+        $name.text(truncateText(name || '--', 30));
+        $name.attr('title', name || '');
+    }
+
+    function updateIndexCard(loaded, vectorDim) {
+        const $card = $('#cardIndex');
+        const $icon = $('#iconIndex');
+        const $info = $('#indexInfo');
+        const $status = $('#indexStatus');
+
+        if (loaded) {
+            $card.removeClass('border-danger').addClass('border-success border');
+            $icon.attr('class', 'bi bi-diagram-3-fill text-success');
+            $status.html('<span class="status-badge loaded"><span class="status-dot loaded"></span>已构建</span>');
+        } else {
+            $card.removeClass('border-success').addClass('border-danger border');
+            $icon.attr('class', 'bi bi-diagram-3 text-danger');
+            $status.html('<span class="status-badge unloaded"><span class="status-dot unloaded"></span>未构建</span>');
+        }
+        $info.text(vectorDim ? `向量维度: ${vectorDim}` : '--');
+    }
+
+    function renderThresholds(thresholds) {
+        const items = [
+            { label: '意图置信度阈值', key: 'intent_confidence', format: v => v.toFixed(2), icon: 'bi-bullseye' },
+            { label: '意图边际阈值', key: 'intent_margin', format: v => v.toFixed(2), icon: 'bi-bar-chart-steps' },
+            { label: '检索Top-K', key: 'retrieval_top_k', format: v => v, icon: 'bi-list-ol' },
+            { label: '向量权重', key: 'vector_weight', format: v => v.toFixed(2), icon: 'bi-diagram-2' },
+            { label: 'BM25权重', key: 'bm25_weight', format: v => v.toFixed(2), icon: 'bi-fonts' },
+            { label: '检索分数阈值', key: 'retrieval_score_threshold', format: v => v.toFixed(2), icon: 'bi-filter' },
+            { label: '低置信度轮次', key: 'low_confidence_threshold', format: v => `${v}轮`, icon: 'bi-exclamation-diamond' },
+            { label: '无结果轮次', key: 'no_result_threshold', format: v => `${v}轮`, icon: 'bi-question-diamond' },
+            { label: '会话超时', key: 'session_timeout_seconds', format: v => `${Math.floor(v/60)}分钟`, icon: 'bi-clock-history' },
+        ];
+
+        let html = '<div class="list-group list-group-flush">';
+        items.forEach(function(item) {
+            const value = thresholds[item.key];
+            const display = value !== undefined ? item.format(value) : '--';
+            html += `
+                <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <span><i class="bi ${item.icon} me-2 text-muted"></i>${item.label}</span>
+                    <span class="fw-semibold">${display}</span>
+                </div>
+            `;
+        });
+        html += '</div>';
+        $('#thresholdsBody').html(html);
+    }
+
+    function renderModelPaths(names) {
+        const items = [
+            { label: 'BERT基础模型', key: 'bert_model', icon: 'bi-box' },
+            { label: '意图模型', key: 'intent_model', icon: 'bi-tags' },
+            { label: 'NER模型', key: 'ner_model', icon: 'bi-person-badge' },
+            { label: '向量模型', key: 'vector_model', icon: 'bi-vector-pen' },
+        ];
+
+        let html = '<div class="list-group list-group-flush">';
+        items.forEach(function(item) {
+            const value = names[item.key] || '--';
+            html += `
+                <div class="list-group-item px-0">
+                    <div><i class="bi ${item.icon} me-2 text-muted"></i>${item.label}</div>
+                    <code class="small d-block mt-1 ms-4 text-wrap text-break" style="word-break: break-all;">${escapeHtml(value)}</code>
+                </div>
+            `;
+        });
+        html += '</div>';
+        $('#modelPathsBody').html(html);
+    }
+
+    function reloadModels() {
+        showConfirm('重新加载模型', '确定要重新加载所有模型吗？这可能需要较长时间，请耐心等待。', function() {
+            const $btn = $('#btnReloadModels');
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>加载中...');
+            
+            showLoading('body', '正在重新加载模型，请稍候...');
+
+            $.ajax({
+                url: '/api/model/reload',
+                method: 'POST',
+                timeout: 120000,
+                success: function(res) {
+                    if (res.code === 0) {
+                        const data = res.data;
+                        const allSuccess = data.intent_model_reloaded && 
+                                          data.ner_model_reloaded && 
+                                          data.vector_model_loaded && 
+                                          data.index_rebuilt;
+                        if (allSuccess) {
+                            showToast('所有模型重新加载成功！', 'success');
+                        } else {
+                            showToast('部分模型加载完成，请检查状态', 'warning');
+                        }
+                        loadModelStatus();
+                    } else {
+                        showToast(res.msg || '模型加载失败', 'danger');
+                    }
+                },
+                error: function() {
+                    showToast('模型加载请求失败，请检查服务状态', 'danger');
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).html('<i class="bi bi-arrow-repeat me-1"></i>重新加载模型');
+                    hideLoading('body');
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

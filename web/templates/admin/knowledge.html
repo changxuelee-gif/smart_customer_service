@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+
+{% block title %}知识库管理 - 智能客服系统管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h2 class="page-title"><i class="bi bi-book me-2"></i>知识库管理</h2>
+        <p class="page-subtitle">管理FAQ问答对，支持增删改查和批量导入</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-warning" id="btnRebuildIndex">
+            <i class="bi bi-arrow-repeat me-1"></i>重建索引
+        </button>
+        <button class="btn btn-outline-secondary" id="btnBatchImport">
+            <i class="bi bi-upload me-1"></i>批量导入
+        </button>
+        <button class="btn btn-primary" id="btnAddFaq">
+            <i class="bi bi-plus-lg me-1"></i>新增FAQ
+        </button>
+    </div>
+</div>
+
+<!-- 搜索栏 -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-8">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control" id="searchKeyword" placeholder="搜索问题、答案、分类或关键词...">
+                    <button class="btn btn-primary" id="btnSearch">
+                        <i class="bi bi-search me-1"></i>搜索
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <span class="text-muted small" id="totalCount">共 0 条记录</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- FAQ列表 -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 60px;">ID</th>
+                    <th style="width: 25%;">问题</th>
+                    <th>答案</th>
+                    <th style="width: 120px;">分类</th>
+                    <th style="width: 150px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="faqTableBody">
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                        <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- 分页 -->
+    <div class="card-footer bg-white py-3">
+        <nav>
+            <ul class="pagination pagination-sm justify-content-center mb-0" id="pagination">
+            </ul>
+        </nav>
+    </div>
+</div>
+
+<!-- 新增/编辑FAQ模态框 -->
+<div class="modal fade" id="faqModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="faqModalTitle">新增FAQ</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editFaqId">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">问题 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="faqQuestion" placeholder="请输入用户可能问的问题">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">答案 <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="faqAnswer" rows="4" placeholder="请输入对应的回答"></textarea>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">分类</label>
+                            <input type="text" class="form-control" id="faqCategory" placeholder="例如：订单、售后、物流">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">关键词（逗号分隔）</label>
+                            <input type="text" class="form-control" id="faqKeywords" placeholder="例如：退款,退货,售后">
+                            <div class="form-text">多个关键词用英文逗号分隔</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSaveFaq">
+                    <i class="bi bi-check-lg me-1"></i>保存
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 批量导入模态框 -->
+<div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">批量导入FAQ</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    请粘贴JSON格式的FAQ数据，格式如下：<br>
+                    <code>[{"question": "问题1", "answer": "答案1", "category": "分类", "keywords": ["词1", "词2"]}, ...]</code>
+                </div>
+                <textarea class="form-control font-monospace" id="importData" rows="12" placeholder='[{"question": "如何申请退款？", "answer": "您可以在订单详情页点击申请退款...", "category": "售后", "keywords": ["退款", "退货"]}]'></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnDoImport">
+                    <i class="bi bi-upload me-1"></i>开始导入
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+$(document).ready(function() {
+    let currentPage = 1;
+    let pageSize = 10;
+    let currentKeyword = '';
+    const faqModal = new bootstrap.Modal(document.getElementById('faqModal'));
+    const importModal = new bootstrap.Modal(document.getElementById('importModal'));
+
+    loadFaqList();
+
+    // 搜索
+    $('#btnSearch').on('click', function() {
+        currentKeyword = $('#searchKeyword').val().trim();
+        currentPage = 1;
+        loadFaqList();
+    });
+
+    $('#searchKeyword').on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            $('#btnSearch').click();
+        }
+    });
+
+    // 新增FAQ
+    $('#btnAddFaq').on('click', function() {
+        $('#editFaqId').val('');
+        $('#faqModalTitle').text('新增FAQ');
+        $('#faqQuestion').val('');
+        $('#faqAnswer').val('');
+        $('#faqCategory').val('');
+        $('#faqKeywords').val('');
+        faqModal.show();
+    });
+
+    // 编辑FAQ
+    $(document).on('click', '.btn-edit-faq', function() {
+        const faqId = $(this).data('id');
+        editFaq(faqId);
+    });
+
+    // 删除FAQ
+    $(document).on('click', '.btn-delete-faq', function() {
+        const faqId = $(this).data('id');
+        deleteFaq(faqId);
+    });
+
+    // 保存FAQ
+    $('#btnSaveFaq').on('click', saveFaq);
+
+    // 批量导入
+    $('#btnBatchImport').on('click', function() {
+        $('#importData').val('');
+        importModal.show();
+    });
+
+    $('#btnDoImport').on('click', doImport);
+
+    // 重建索引
+    $('#btnRebuildIndex').on('click', function() {
+        showConfirm('重建索引', '确定要重新构建向量索引吗？这可能需要一些时间。', function() {
+            rebuildIndex();
+        });
+    });
+
+    function loadFaqList() {
+        const $tbody = $('#faqTableBody');
+        $tbody.html(`
+            <tr>
+                <td colspan="5" class="text-center text-muted py-5">
+                    <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                </td>
+            </tr>
+        `);
+
+        $.ajax({
+            url: '/api/kb/faq',
+            method: 'GET',
+            data: {
+                page: currentPage,
+                page_size: pageSize,
+                keyword: currentKeyword
+            },
+            success: function(res) {
+                if (res.code === 0) {
+                    renderFaqTable(res.data);
+                    renderPagination(res.data);
+                } else {
+                    showToast(res.msg || '加载失败', 'danger');
+                    $tbody.html(`
+                        <tr>
+                            <td colspan="5" class="text-center text-danger py-5">
+                                <i class="bi bi-exclamation-triangle me-2"></i>${escapeHtml(res.msg || '加载失败')}
+                            </td>
+                        </tr>
+                    `);
+                }
+            }
+        });
+    }
+
+    function renderFaqTable(data) {
+        const items = data.items || [];
+        const $tbody = $('#faqTableBody');
+        $('#totalCount').text(`共 ${data.total || 0} 条记录`);
+
+        if (items.length === 0) {
+            $tbody.html(`
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox d-block fs-3 mb-2"></i>
+                        暂无FAQ数据
+                    </td>
+                </tr>
+            `);
+            return;
+        }
+
+        let html = '';
+        items.forEach(function(item) {
+            const category = item.category ? 
+                `<span class="badge bg-info text-dark">${escapeHtml(item.category)}</span>` : 
+                '<span class="text-muted">-</span>';
+            const answer = truncateText(item.answer || '', 60);
+
+            html += `
+                <tr>
+                    <td><code class="small">${escapeHtml((item.id || '').toString().substring(0, 8))}...</code></td>
+                    <td class="fw-semibold">${escapeHtml(item.question || '')}</td>
+                    <td class="text-muted answer-cell" title="${escapeHtml(item.answer || '')}">${escapeHtml(answer)}</td>
+                    <td>${category}</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary btn-edit-faq" data-id="${escapeHtml(item.id)}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-delete-faq" data-id="${escapeHtml(item.id)}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        $tbody.html(html);
+    }
+
+    function renderPagination(data) {
+        const totalPages = data.total_pages || 1;
+        const $pagination = $('#pagination');
+        
+        if (totalPages <= 1) {
+            $pagination.html('');
+            return;
+        }
+
+        let html = '';
+        
+        // 上一页
+        html += `
+            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" data-page="${currentPage - 1}">
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+            </li>
+        `;
+
+        // 页码
+        const startPage = Math.max(1, currentPage - 2);
+        const endPage = Math.min(totalPages, currentPage + 2);
+        
+        if (startPage > 1) {
+            html += `<li class="page-item"><a class="page-link" href="#" data-page="1">1</a></li>`;
+            if (startPage > 2) {
+                html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+            }
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            html += `
+                <li class="page-item ${i === currentPage ? 'active' : ''}">
+                    <a class="page-link" href="#" data-page="${i}">${i}</a>
+                </li>
+            `;
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) {
+                html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+            }
+            html += `<li class="page-item"><a class="page-link" href="#" data-page="${totalPages}">${totalPages}</a></li>`;
+        }
+
+        // 下一页
+        html += `
+            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" data-page="${currentPage + 1}">
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </li>
+        `;
+
+        $pagination.html(html);
+
+        $pagination.find('.page-link').on('click', function(e) {
+            e.preventDefault();
+            const page = parseInt($(this).data('page'));
+            if (page && page >= 1 && page <= totalPages && page !== currentPage) {
+                currentPage = page;
+                loadFaqList();
+            }
+        });
+    }
+
+    function editFaq(faqId) {
+        $.ajax({
+            url: `/api/kb/faq/${faqId}`,
+            method: 'GET',
+            success: function(res) {
+                if (res.code === 0) {
+                    const faq = res.data;
+                    $('#editFaqId').val(faq.id);
+                    $('#faqModalTitle').text('编辑FAQ');
+                    $('#faqQuestion').val(faq.question || '');
+                    $('#faqAnswer').val(faq.answer || '');
+                    $('#faqCategory').val(faq.category || '');
+                    $('#faqKeywords').val((faq.keywords || []).join(', '));
+                    faqModal.show();
+                } else {
+                    showToast(res.msg || '获取FAQ详情失败', 'danger');
+                }
+            }
+        });
+    }
+
+    function saveFaq() {
+        const faqId = $('#editFaqId').val();
+        const question = $('#faqQuestion').val().trim();
+        const answer = $('#faqAnswer').val().trim();
+        const category = $('#faqCategory').val().trim();
+        const keywordsStr = $('#faqKeywords').val().trim();
+        const keywords = keywordsStr ? keywordsStr.split(/[,，]/).map(k => k.trim()).filter(k => k) : [];
+
+        if (!question) {
+            showToast('请输入问题', 'warning');
+            $('#faqQuestion').focus();
+            return;
+        }
+        if (!answer) {
+            showToast('请输入答案', 'warning');
+            $('#faqAnswer').focus();
+            return;
+        }
+
+        const data = { question, answer, category, keywords };
+        const $btn = $('#btnSaveFaq');
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>保存中...');
+
+        const url = faqId ? `/api/kb/faq/${faqId}` : '/api/kb/faq';
+        const method = faqId ? 'PUT' : 'POST';
+
+        $.ajax({
+            url: url,
+            method: method,
+            data: JSON.stringify(data),
+            success: function(res) {
+                if (res.code === 0) {
+                    showToast(faqId ? 'FAQ更新成功' : 'FAQ添加成功', 'success');
+                    faqModal.hide();
+                    loadFaqList();
+                } else {
+                    showToast(res.msg || '保存失败', 'danger');
+                }
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="bi bi-check-lg me-1"></i>保存');
+            }
+        });
+    }
+
+    function deleteFaq(faqId) {
+        showConfirm('删除FAQ', '确定要删除这条FAQ吗？删除后需要重建索引。', function() {
+            $.ajax({
+                url: `/api/kb/faq/${faqId}`,
+                method: 'DELETE',
+                success: function(res) {
+                    if (res.code === 0) {
+                        showToast('删除成功', 'success');
+                        loadFaqList();
+                    } else {
+                        showToast(res.msg || '删除失败', 'danger');
+                    }
+                }
+            });
+        });
+    }
+
+    function doImport() {
+        let faqs;
+        try {
+            faqs = JSON.parse($('#importData').val());
+        } catch (e) {
+            showToast('JSON格式错误，请检查数据格式', 'danger');
+            return;
+        }
+
+        if (!Array.isArray(faqs)) {
+            showToast('数据必须是数组格式', 'danger');
+            return;
+        }
+
+        const $btn = $('#btnDoImport');
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>导入中...');
+
+        $.ajax({
+            url: '/api/kb/faq/batch',
+            method: 'POST',
+            data: JSON.stringify({ faqs: faqs }),
+            success: function(res) {
+                if (res.code === 0) {
+                    showToast(`导入成功：成功${res.data.success_count}条，失败${res.data.failed_count}条`, 'success');
+                    importModal.hide();
+                    currentPage = 1;
+                    loadFaqList();
+                } else {
+                    showToast(res.msg || '导入失败', 'danger');
+                }
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="bi bi-upload me-1"></i>开始导入');
+            }
+        });
+    }
+
+    function rebuildIndex() {
+        showLoading('body', '索引重建中，这可能需要一些时间...');
+        $.ajax({
+            url: '/api/kb/build_index',
+            method: 'POST',
+            success: function(res) {
+                if (res.code === 0) {
+                    showToast('索引重建成功', 'success');
+                } else {
+                    showToast(res.msg || '索引重建失败', 'danger');
+                }
+            },
+            complete: function() {
+                hideLoading('body');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

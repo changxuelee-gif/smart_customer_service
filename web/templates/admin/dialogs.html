@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}对话记录 - 智能客服系统管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h2 class="page-title"><i class="bi bi-clock-history me-2"></i>对话记录</h2>
+        <p class="page-subtitle">查看和管理用户对话会话</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" id="btnRefresh">
+            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+        </button>
+    </div>
+</div>
+
+<div class="dialog-layout">
+    <!-- 左侧会话列表 -->
+    <div class="session-list-panel">
+        <div class="session-list-header">
+            <h6 class="mb-0 fw-semibold">
+                <i class="bi bi-list-ul me-1"></i>会话列表
+            </h6>
+            <span class="badge bg-primary" id="sessionCount">0</span>
+        </div>
+        <div class="session-list-body" id="sessionList">
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧对话详情 -->
+    <div class="dialog-detail-panel">
+        <div class="dialog-detail-header" id="detailHeader" style="display: none;">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="mb-1 fw-semibold" id="detailSessionId"></h6>
+                    <small class="text-muted" id="detailMeta"></small>
+                </div>
+                <div class="d-flex gap-2">
+                    <span class="badge" id="detailHumanBadge"></span>
+                    <button class="btn btn-sm btn-outline-danger" id="btnDeleteSession" title="删除会话">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="dialog-detail-body" id="dialogDetail">
+            <div class="empty-state">
+                <i class="bi bi-chat-left-text"></i>
+                <p>请从左侧选择一个会话查看详情</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+$(document).ready(function() {
+    let sessions = [];
+    let currentSessionId = null;
+
+    loadSessions();
+
+    $('#btnRefresh').on('click', function() {
+        loadSessions();
+    });
+
+    $('#btnDeleteSession').on('click', function() {
+        if (!currentSessionId) return;
+        showConfirm('删除会话', '确定要删除这个会话吗？', function() {
+            deleteSession(currentSessionId);
+        });
+    });
+
+    function loadSessions() {
+        const $list = $('#sessionList');
+        $list.html(`
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+            </div>
+        `);
+
+        $.ajax({
+            url: '/api/admin/sessions',
+            method: 'GET',
+            success: function(res) {
+                if (res.code === 0) {
+                    sessions = res.data.sessions || [];
+                    $('#sessionCount').text(sessions.length);
+                    renderSessionList(sessions);
+                } else {
+                    showToast(res.msg || '加载会话列表失败', 'danger');
+                    $list.html(`
+                        <div class="text-center text-danger py-5">
+                            <i class="bi bi-exclamation-triangle d-block fs-3 mb-2"></i>
+                            ${escapeHtml(res.msg || '加载失败')}
+                        </div>
+                    `);
+                }
+            }
+        });
+    }
+
+    function renderSessionList(list) {
+        const $list = $('#sessionList');
+
+        if (list.length === 0) {
+            $list.html(`
+                <div class="empty-state py-5">
+                    <i class="bi bi-inbox"></i>
+                    <p>暂无活跃会话</p>
+                </div>
+            `);
+            return;
+        }
+
+        let html = '';
+        list.forEach(function(s) {
+            const isActive = s.session_id === currentSessionId;
+            const activeClass = isActive ? ' active' : '';
+            const humanIndicator = s.need_human ? 
+                '<i class="bi bi-person-fill text-warning ms-1" title="需人工"></i>' : '';
+            const lastActive = s.last_active_time ? formatRelativeTime(s.last_active_time * 1000) : '未知';
+            const sidShort = s.session_id ? s.session_id.substring(0, 12) + '...' : '-';
+            
+            // 获取最后一条消息（从历史中推断）
+            let lastMsg = `共${s.turn_count || 0}轮对话`;
+
+            html += `
+                <div class="session-item${activeClass}" data-sid="${escapeHtml(s.session_id)}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="session-id-text">${escapeHtml(sidShort)}${humanIndicator}</span>
+                        <span class="session-time">${lastActive}</span>
+                    </div>
+                    <div class="session-last-msg">
+                        ${escapeHtml(s.intent_name || s.current_intent || '')} · ${lastMsg}
+                    </div>
+                </div>
+            `;
+        });
+        $list.html(html);
+
+        // 绑定点击事件
+        $list.find('.session-item').on('click', function() {
+            const sid = $(this).data('sid');
+            loadSessionDetail(sid);
+        });
+
+        // 如果有URL参数指定session_id，自动加载
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetSid = urlParams.get('session_id');
+        if (targetSid && !currentSessionId) {
+            loadSessionDetail(targetSid);
+        }
+    }
+
+    function loadSessionDetail(sessionId) {
+        currentSessionId = sessionId;
+        
+        // 高亮选中项
+        $('.session-item').removeClass('active');
+        $(`.session-item[data-sid="${sessionId}"]`).addClass('active');
+
+        const $detail = $('#dialogDetail');
+        const $header = $('#detailHeader');
+        
+        $header.show();
+        $detail.html(`
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border spinner-border-sm me-2"></div>加载对话详情...
+            </div>
+        `);
+
+        $.ajax({
+            url: `/api/chat/history/${sessionId}`,
+            method: 'GET',
+            success: function(res) {
+                if (res.code === 0) {
+                    renderDialogDetail(res.data);
+                } else {
+                    showToast(res.msg || '加载对话详情失败', 'danger');
+                    $detail.html(`
+                        <div class="empty-state text-danger">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <p>${escapeHtml(res.msg || '加载失败')}</p>
+                        </div>
+                    `);
+                }
+            },
+            error: function() {
+                $detail.html(`
+                    <div class="empty-state text-danger">
+                        <i class="bi bi-wifi-off"></i>
+                        <p>网络错误，请重试</p>
+                    </div>
+                `);
+            }
+        });
+    }
+
+    function renderDialogDetail(data) {
+        const history = data.history || [];
+        const session = data || {};
+        
+        $('#detailSessionId').html(`<i class="bi bi-chat-dots me-1"></i>会话详情`);
+        const intentName = session.current_intent ? 
+            (session.current_intent_name || session.current_intent) : '无';
+        $('#detailMeta').html(`
+            会话ID: <code>${escapeHtml(session.session_id || '-')}</code> · 
+            ${session.turn_count || 0}轮对话 · 
+            当前意图: ${escapeHtml(intentName)}
+        `);
+        
+        const $humanBadge = $('#detailHumanBadge');
+        if (session.need_human) {
+            $humanBadge.removeClass('bg-success').addClass('bg-warning text-dark').html(
+                '<i class="bi bi-person-fill me-1"></i>需转人工'
+            );
+        } else {
+            $humanBadge.removeClass('bg-warning text-dark').addClass('bg-success').html(
+                '<i class="bi bi-robot me-1"></i>机器人服务中'
+            );
+        }
+
+        const $detail = $('#dialogDetail');
+
+        if (history.length === 0) {
+            $detail.html(`
+                <div class="empty-state">
+                    <i class="bi bi-chat"></i>
+                    <p>该会话暂无对话记录</p>
+                </div>
+            `);
+            return;
+        }
+
+        let html = '';
+        history.forEach(function(msg) {
+            const timestamp = msg.timestamp ? new Date(msg.timestamp * 1000).toLocaleTimeString('zh-CN', { 
+                hour: '2-digit', minute: '2-digit', second: '2-digit' 
+            }) : '';
+
+            // 用户消息
+            if (msg.user) {
+                html += `
+                    <div class="chat-message user">
+                        <div class="message-avatar">
+                            <i class="bi bi-person"></i>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="message-bubble">${escapeHtml(msg.user)}</div>
+                            <div class="message-time">${timestamp}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 机器人消息
+            if (msg.bot) {
+                const intentInfo = msg.intent ? 
+                    `<div class="mt-2 pt-2 border-top small text-muted">
+                        <i class="bi bi-tag me-1"></i>意图: ${escapeHtml(msg.intent_name || msg.intent)}
+                    </div>` : '';
+                
+                html += `
+                    <div class="chat-message bot">
+                        <div class="message-avatar">
+                            <i class="bi bi-robot"></i>
+                        </div>
+                        <div>
+                            <div class="message-bubble">
+                                ${escapeHtml(msg.bot)}
+                                ${intentInfo}
+                            </div>
+                            <div class="message-time">${timestamp}</div>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+
+        $detail.html(html);
+        $detail.scrollTop($detail[0].scrollHeight);
+    }
+
+    function deleteSession(sessionId) {
+        $.ajax({
+            url: `/api/admin/sessions/${sessionId}`,
+            method: 'DELETE',
+            success: function(res) {
+                if (res.code === 0) {
+                    showToast('会话已删除', 'success');
+                    currentSessionId = null;
+                    $('#detailHeader').hide();
+                    $('#dialogDetail').html(`
+                        <div class="empty-state">
+                            <i class="bi bi-chat-left-text"></i>
+                            <p>请从左侧选择一个会话查看详情</p>
+                        </div>
+                    `);
+                    loadSessions();
+                } else {
+                    showToast(res.msg || '删除失败', 'danger');
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

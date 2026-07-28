@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+
+{% block title %}接口测试 - 智能客服系统管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title"><i class="bi bi-code-slash me-2"></i>接口测试工具</h2>
+    <p class="page-subtitle">开发调试用 - 快速测试API接口</p>
+</div>
+
+<!-- 快速测试按钮 -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+        <h6 class="mb-0"><i class="bi bi-lightning me-2 text-warning"></i>快速测试</h6>
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-outline-primary quick-test" data-test="single_ask">
+                <i class="bi bi-chat-dots me-1"></i>单轮问答
+            </button>
+            <button class="btn btn-sm btn-outline-success quick-test" data-test="conversation">
+                <i class="bi bi-chat-square-text me-1"></i>多轮对话
+            </button>
+            <button class="btn btn-sm btn-outline-info quick-test" data-test="kb_stats">
+                <i class="bi bi-bar-chart me-1"></i>知识库统计
+            </button>
+            <button class="btn btn-sm btn-outline-secondary quick-test" data-test="model_status">
+                <i class="bi bi-cpu me-1"></i>模型状态
+            </button>
+            <button class="btn btn-sm btn-outline-warning quick-test" data-test="session_list">
+                <i class="bi bi-list-ul me-1"></i>会话列表
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 左侧：接口选择 -->
+    <div class="col-lg-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 py-3">
+                <h6 class="mb-0"><i class="bi bi-list-check me-2 text-primary"></i>接口列表</h6>
+            </div>
+            <div class="card-body p-2 test-endpoint-list" id="endpointList">
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：请求和响应 -->
+    <div class="col-lg-9">
+        <!-- 请求区域 -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="bi bi-arrow-up-right-circle me-2 text-success"></i>请求参数</h6>
+                <button class="btn btn-primary btn-sm" id="btnSendRequest">
+                    <i class="bi bi-send me-1"></i>发送请求
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">当前接口</label>
+                    <div class="input-group">
+                        <span class="input-group-text" id="currentMethod">GET</span>
+                        <input type="text" class="form-control font-monospace" id="currentUrl" readonly>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label fw-semibold">请求参数 (JSON)</label>
+                    <textarea class="form-control font-monospace" id="requestBody" rows="8" placeholder="{}"></textarea>
+                    <div class="form-text">请输入JSON格式的请求参数，GET请求的参数将自动拼接到URL</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 响应区域 -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">
+                    <i class="bi bi-arrow-down-left-circle me-2 text-info"></i>响应结果
+                    <span class="badge ms-2" id="responseStatus">等待请求</span>
+                </h6>
+                <div>
+                    <span class="text-muted small me-3" id="responseTime"></span>
+                    <button class="btn btn-sm btn-outline-secondary" id="btnCopyResponse" title="复制响应">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <pre class="json-output mb-0" id="responseBody">// 点击"发送请求"或快速测试按钮查看响应结果</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+$(document).ready(function() {
+    // 接口定义
+    const endpoints = [
+        { group: '对话接口', items: [
+            { method: 'POST', url: '/api/chat/ask', name: '单轮问答', body: { question: "如何申请退款？" } },
+            { method: 'POST', url: '/api/chat/conversation', name: '多轮对话', body: { question: "我的快递到哪了？" } },
+            { method: 'GET', url: '/api/chat/history/{session_id}', name: '获取对话历史', body: {} },
+        ]},
+        { group: '知识库接口', items: [
+            { method: 'GET', url: '/api/kb/faq', name: 'FAQ列表', body: { page: 1, page_size: 10 } },
+            { method: 'POST', url: '/api/kb/faq', name: '新增FAQ', body: { question: "测试问题", answer: "测试答案", category: "测试" } },
+            { method: 'POST', url: '/api/kb/faq/batch', name: '批量导入FAQ', body: { faqs: [{question: "Q1", answer: "A1"}] } },
+            { method: 'POST', url: '/api/kb/build_index', name: '重建索引', body: {} },
+            { method: 'GET', url: '/api/kb/stats', name: '知识库统计', body: {} },
+        ]},
+        { group: '模型接口', items: [
+            { method: 'GET', url: '/api/model/status', name: '模型状态', body: {} },
+            { method: 'POST', url: '/api/model/reload', name: '重新加载模型', body: {} },
+        ]},
+        { group: '管理接口', items: [
+            { method: 'GET', url: '/api/admin/sessions', name: '会话列表', body: {} },
+            { method: 'DELETE', url: '/api/admin/sessions', name: '清除所有会话', body: {} },
+        ]},
+    ];
+
+    let currentEndpoint = null;
+
+    // 渲染接口列表
+    function renderEndpointList() {
+        const $list = $('#endpointList');
+        let html = '';
+
+        endpoints.forEach(function(group) {
+            html += `<div class="px-2 py-1 small fw-semibold text-muted text-uppercase">${group.group}</div>`;
+            group.items.forEach(function(ep, idx) {
+                const methodClass = ep.method.toLowerCase();
+                html += `
+                    <div class="endpoint-item" data-url="${ep.url}" data-method="${ep.method}" data-body='${JSON.stringify(ep.body)}'>
+                        <span class="method-badge ${methodClass}">${ep.method}</span>
+                        ${escapeHtml(ep.name)}
+                    </div>
+                `;
+            });
+        });
+
+        $list.html(html);
+
+        $list.find('.endpoint-item').on('click', function() {
+            const url = $(this).data('url');
+            const method = $(this).data('method');
+            const body = $(this).data('body');
+
+            $list.find('.endpoint-item').removeClass('active');
+            $(this).addClass('active');
+
+            selectEndpoint(url, method, body);
+        });
+    }
+
+    function selectEndpoint(url, method, body) {
+        currentEndpoint = { url, method, body };
+        $('#currentMethod').text(method);
+        
+        // 为URL中的路径参数添加提示
+        let displayUrl = url;
+        if (url.includes('{')) {
+            displayUrl = url.replace('{session_id}', 'SESSION_ID');
+        }
+        $('#currentUrl').val(displayUrl);
+        $('#requestBody').val(JSON.stringify(body || {}, null, 2));
+    }
+
+    function sendRequest() {
+        if (!currentEndpoint) {
+            showToast('请先选择一个接口', 'warning');
+            return;
+        }
+
+        let url = currentEndpoint.url;
+        const method = currentEndpoint.method;
+        let body;
+
+        // 解析请求体
+        try {
+            const bodyText = $('#requestBody').val().trim();
+            body = bodyText ? JSON.parse(bodyText) : {};
+        } catch (e) {
+            showToast('请求参数JSON格式错误', 'danger');
+            return;
+        }
+
+        // 处理URL路径参数
+        if (url.includes('{session_id}')) {
+            const sid = body.session_id || '';
+            if (!sid) {
+                showToast('请在请求参数中提供session_id', 'warning');
+                return;
+            }
+            url = url.replace('{session_id}', encodeURIComponent(sid));
+            delete body.session_id;
+        }
+
+        const $btn = $('#btnSendRequest');
+        const startTime = Date.now();
+
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></i>请求中...');
+        $('#responseStatus').attr('class', 'badge bg-secondary').text('请求中...');
+        $('#responseTime').text('');
+        $('#responseBody').text('// 请求发送中...');
+
+        const ajaxConfig = {
+            url: url,
+            method: method,
+            success: function(res, status, xhr) {
+                const elapsed = Date.now() - startTime;
+                const httpStatus = xhr.status;
+                const success = res.code === 0;
+
+                $('#responseStatus')
+                    .attr('class', `badge ${success ? 'bg-success' : 'bg-danger'}`)
+                    .text(`HTTP ${httpStatus} · ${success ? '成功' : '业务错误'}`);
+                $('#responseTime').text(`${elapsed}ms`);
+                $('#responseBody').text(JSON.stringify(res, null, 2));
+            },
+            error: function(xhr) {
+                const elapsed = Date.now() - startTime;
+                let res;
+                try {
+                    res = JSON.parse(xhr.responseText);
+                } catch (e) {
+                    res = { code: xhr.status, msg: xhr.statusText, data: null };
+                }
+
+                $('#responseStatus')
+                    .attr('class', 'badge bg-danger')
+                    .text(`HTTP ${xhr.status} · 请求失败`);
+                $('#responseTime').text(`${elapsed}ms`);
+                $('#responseBody').text(JSON.stringify(res, null, 2));
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="bi bi-send me-1"></i>发送请求');
+            }
+        };
+
+        if (method === 'GET') {
+            ajaxConfig.data = body;
+        } else {
+            ajaxConfig.data = JSON.stringify(body);
+            ajaxConfig.contentType = 'application/json';
+        }
+
+        $.ajax(ajaxConfig);
+    }
+
+    // 快速测试
+    function quickTest(type) {
+        switch(type) {
+            case 'single_ask':
+                selectEndpoint('/api/chat/ask', 'POST', { question: "你好，请问怎么退款？" });
+                $('.endpoint-item[data-url="/api/chat/ask"]').click();
+                break;
+            case 'conversation':
+                selectEndpoint('/api/chat/conversation', 'POST', { question: "我想查询订单" });
+                $('.endpoint-item[data-url="/api/chat/conversation"]').click();
+                break;
+            case 'kb_stats':
+                selectEndpoint('/api/kb/stats', 'GET', {});
+                $('.endpoint-item[data-url="/api/kb/stats"]').click();
+                break;
+            case 'model_status':
+                selectEndpoint('/api/model/status', 'GET', {});
+                $('.endpoint-item[data-url="/api/model/status"]').click();
+                break;
+            case 'session_list':
+                selectEndpoint('/api/admin/sessions', 'GET', {});
+                $('.endpoint-item[data-url="/api/admin/sessions"]').click();
+                break;
+        }
+        // 自动发送
+        setTimeout(sendRequest, 100);
+    }
+
+    // 复制响应
+    function copyResponse() {
+        const text = $('#responseBody').text();
+        navigator.clipboard.writeText(text).then(function() {
+            showToast('已复制到剪贴板', 'success');
+        }).catch(function() {
+            showToast('复制失败，请手动复制', 'danger');
+        });
+    }
+
+    // 绑定事件
+    renderEndpointList();
+    $('#btnSendRequest').on('click', sendRequest);
+    $('#btnCopyResponse').on('click', copyResponse);
+    $('.quick-test').on('click', function() {
+        quickTest($(this).data('test'));
+    });
+
+    // Ctrl+Enter发送
+    $('#requestBody').on('keydown', function(e) {
+        if (e.ctrlKey && e.key === 'Enter') {
+            sendRequest();
+        }
+    });
+
+    // 默认选中第一个接口
+    setTimeout(function() {
+        $('.endpoint-item').first().click();
+    }, 100);
+});
+</script>
+{% endblock %}

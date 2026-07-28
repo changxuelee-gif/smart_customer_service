@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘 - 智能客服系统管理后台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title"><i class="bi bi-speedometer2 me-2"></i>仪表盘</h2>
+    <p class="page-subtitle">系统运行状态概览</p>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon primary">
+                <i class="bi bi-chat-dots"></i>
+            </div>
+            <div>
+                <div class="stat-value" id="statTotalDialogs">--</div>
+                <div class="stat-label">活跃会话数</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon success">
+                <i class="bi bi-calendar-day"></i>
+            </div>
+            <div>
+                <div class="stat-value" id="statTodayDialogs">--</div>
+                <div class="stat-label">今日对话数</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon warning">
+                <i class="bi bi-book"></i>
+            </div>
+            <div>
+                <div class="stat-value" id="statFaqCount">--</div>
+                <div class="stat-label">知识库条数</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon info" id="statModelIcon">
+                <i class="bi bi-cpu"></i>
+            </div>
+            <div>
+                <div class="stat-value" id="statModelStatus">--</div>
+                <div class="stat-label" id="statModelLabel">模型状态</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 模型状态详情 -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 py-3">
+                <h5 class="mb-0"><i class="bi bi-cpu me-2 text-primary"></i>模型加载状态</h5>
+            </div>
+            <div class="card-body" id="modelStatusBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统信息 -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 py-3">
+                <h5 class="mb-0"><i class="bi bi-info-circle me-2 text-info"></i>系统信息</h5>
+            </div>
+            <div class="card-body" id="systemInfoBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mt-2">
+    <!-- 最近对话列表 -->
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-clock-history me-2 text-success"></i>最近活跃会话</h5>
+                <a href="/admin/dialogs" class="btn btn-sm btn-outline-primary">
+                    查看全部 <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="recentSessionsTable">
+                        <thead>
+                            <tr>
+                                <th>会话ID</th>
+                                <th>当前意图</th>
+                                <th>对话轮数</th>
+                                <th>是否需要人工</th>
+                                <th>最后更新</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentSessionsBody">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">
+                                    <div class="spinner-border spinner-border-sm me-2"></div>加载中...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+$(document).ready(function() {
+    loadDashboardData();
+
+    function loadDashboardData() {
+        $.when(
+            $.ajax({ url: '/api/model/status', method: 'GET' }),
+            $.ajax({ url: '/api/admin/sessions', method: 'GET' }),
+            $.ajax({ url: '/api/kb/stats', method: 'GET' })
+        ).done(function(modelRes, sessionsRes, kbRes) {
+            // 处理模型状态
+            if (modelRes[0].code === 0) {
+                updateModelStatus(modelRes[0].data);
+            }
+            // 处理会话列表
+            if (sessionsRes[0].code === 0) {
+                updateSessions(sessionsRes[0].data);
+            }
+            // 处理知识库统计
+            if (kbRes[0].code === 0) {
+                updateKbStats(kbRes[0].data);
+            }
+        }).fail(function() {
+            showToast('加载数据失败，请刷新页面重试', 'danger');
+        });
+    }
+
+    function updateModelStatus(data) {
+        // 更新统计卡片
+        $('#statTotalDialogs').text(data.active_sessions || 0);
+        $('#statFaqCount').text(data.faq_count || 0);
+        
+        const allLoaded = data.all_models_loaded;
+        const $statModelStatus = $('#statModelStatus');
+        const $statModelIcon = $('#statModelIcon');
+        const $statModelLabel = $('#statModelLabel');
+        
+        if (allLoaded) {
+            $statModelStatus.html('<span class="text-success">已加载</span>');
+            $statModelIcon.removeClass('info').addClass('success');
+        } else {
+            $statModelStatus.html('<span class="text-danger">未就绪</span>');
+            $statModelIcon.removeClass('info').addClass('danger');
+        }
+
+        // 模型状态详情
+        const models = [
+            { name: '意图识别模型', loaded: data.intent_model_loaded, desc: data.model_names?.intent_model || '' },
+            { name: 'NER实体模型', loaded: data.ner_model_loaded, desc: data.model_names?.ner_model || '' },
+            { name: '向量模型', loaded: data.vector_model_loaded, desc: data.model_names?.vector_model || '' },
+            { name: '向量索引', loaded: data.index_loaded, desc: `维度: ${data.vector_dim || 768}` }
+        ];
+
+        let modelHtml = '<div class="list-group list-group-flush">';
+        models.forEach(function(m) {
+            const statusBadge = m.loaded 
+                ? '<span class="status-badge loaded"><span class="status-dot loaded"></span>已加载</span>'
+                : '<span class="status-badge unloaded"><span class="status-dot unloaded"></span>未加载</span>';
+            modelHtml += `
+                <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <div>
+                        <div class="fw-semibold">${m.name}</div>
+                        <small class="text-muted">${escapeHtml(m.desc)}</small>
+                    </div>
+                    ${statusBadge}
+                </div>
+            `;
+        });
+        modelHtml += '</div>';
+        $('#modelStatusBody').html(modelHtml);
+
+        // 系统信息
+        const device = data.device || 'cpu';
+        const deviceIcon = device.includes('cuda') ? 'bi-gpu-card' : 'bi-cpu';
+        const deviceColor = device.includes('cuda') ? 'success' : 'secondary';
+        const thresholds = data.thresholds || {};
+
+        let sysHtml = `
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <i class="bi ${deviceIcon} text-${deviceColor} fs-5"></i>
+                    <span class="fw-semibold">计算设备</span>
+                </div>
+                <div class="ms-4 small text-muted">
+                    <div>当前设备: <strong class="text-dark">${device.toUpperCase()}</strong></div>
+                    <div>CUDA可用: <strong class="text-dark">${device.includes('cuda') ? '是' : '否'}</strong></div>
+                </div>
+            </div>
+            <div>
+                <div class="fw-semibold mb-2"><i class="bi bi-sliders me-1"></i>阈值配置</div>
+                <div class="ms-4 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">意图置信度阈值</span>
+                        <span>${(thresholds.intent_confidence || 0.7).toFixed(2)}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">检索Top-K</span>
+                        <span>${thresholds.retrieval_top_k || 5}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">向量权重/BM25权重</span>
+                        <span>${thresholds.vector_weight || 0.7}/${thresholds.bm25_weight || 0.3}</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">会话超时(秒)</span>
+                        <span>${thresholds.session_timeout_seconds || 1800}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        $('#systemInfoBody').html(sysHtml);
+    }
+
+    function updateSessions(data) {
+        const sessions = data.sessions || [];
+        const $tbody = $('#recentSessionsBody');
+
+        if (sessions.length === 0) {
+            $tbody.html(`
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        <i class="bi bi-chat-square d-block fs-3 mb-2"></i>
+                        暂无活跃会话
+                    </td>
+                </tr>
+            `);
+            $('#statTodayDialogs').text('0');
+            return;
+        }
+
+        // 按最后活跃时间排序（服务端已排序，这里取前5个即可）
+        const recent = sessions.slice(0, 5);
+
+        let html = '';
+        recent.forEach(function(s) {
+            const needHuman = s.need_human;
+            const humanBadge = needHuman 
+                ? '<span class="badge bg-warning text-dark">需人工</span>' 
+                : '<span class="badge bg-success">正常</span>';
+            const lastActive = s.last_active_time ? formatRelativeTime(s.last_active_time * 1000) : '未知';
+            const sidShort = s.session_id ? s.session_id.substring(0, 12) + '...' : '-';
+
+            html += `
+                <tr>
+                    <td><code class="small">${escapeHtml(sidShort)}</code></td>
+                    <td>${escapeHtml(s.intent_name || s.current_intent || '-')}</td>
+                    <td>${s.turn_count || 0} 轮</td>
+                    <td>${humanBadge}</td>
+                    <td class="text-muted small">${lastActive}</td>
+                    <td>
+                        <a href="/admin/dialogs?session_id=${encodeURIComponent(s.session_id || '')}" 
+                           class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+            `;
+        });
+        $tbody.html(html);
+
+        // 今日对话数（简单显示总会话数作为参考）
+        $('#statTodayDialogs').text(sessions.length);
+    }
+
+    function updateKbStats(data) {
+        $('#statFaqCount').text(data.total_count || 0);
+    }
+});
+</script>
+{% endblock %}

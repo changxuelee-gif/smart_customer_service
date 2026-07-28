@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+
+{% block title %}智能客服系统 - 对话演示{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- 左侧聊天区域 -->
+    <div class="col-lg-8">
+        <div class="chat-container">
+            <!-- 聊天头部 -->
+            <div class="chat-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-robot text-primary fs-5"></i>
+                    <span class="fw-semibold">智能客服</span>
+                    <span class="chat-session-id" id="sessionIdDisplay">新会话</span>
+                </div>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" id="btnNewSession" title="新建会话">
+                        <i class="bi bi-plus-circle me-1"></i>新建会话
+                    </button>
+                    <button class="btn btn-outline-secondary" id="btnClearChat" title="清空对话">
+                        <i class="bi bi-trash me-1"></i>清空
+                    </button>
+                </div>
+            </div>
+
+            <!-- 消息区域 -->
+            <div class="chat-messages" id="chatMessages">
+                <!-- 欢迎消息 -->
+                <div class="chat-message bot">
+                    <div class="message-avatar">
+                        <i class="bi bi-robot"></i>
+                    </div>
+                    <div class="message-content">
+                        <div class="message-bubble">
+                            <p class="mb-2">您好！我是智能客服助手，有什么可以帮助您的吗？</p>
+                            <p class="mb-0 small text-muted">您可以问我关于产品咨询、订单查询、售后服务、退换货政策、配送信息等问题。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输入区域 -->
+            <div class="chat-input-area">
+                <div class="chat-input-wrapper">
+                    <textarea 
+                        id="messageInput" 
+                        class="form-control" 
+                        placeholder="请输入您的问题，按Enter发送，Shift+Enter换行..." 
+                        rows="1"
+                        autofocus
+                    ></textarea>
+                    <button class="btn btn-primary px-4" id="btnSend">
+                        <i class="bi bi-send me-1"></i>发送
+                    </button>
+                </div>
+                <div class="mt-2 text-muted small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    提示：输入"转人工"可切换到人工客服模式
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧调试信息面板 -->
+    <div class="col-lg-4">
+        <div class="debug-panel">
+            <div class="debug-panel-header">
+                <i class="bi bi-braces-asterisk me-2"></i>调试信息
+            </div>
+            <div class="debug-panel-body" id="debugPanel">
+                <!-- 初始提示 -->
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-chat-left-text fs-1 mb-3 d-block"></i>
+                    <p>发送消息后将显示<br>意图识别、实体提取、检索结果等调试信息</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+$(document).ready(function() {
+    // ==================== 状态管理 ====================
+    let currentSessionId = null;
+    let isLoading = false;
+
+    const $messageInput = $('#messageInput');
+    const $btnSend = $('#btnSend');
+    const $btnNewSession = $('#btnNewSession');
+    const $btnClearChat = $('#btnClearChat');
+    const $chatMessages = $('#chatMessages');
+    const $sessionIdDisplay = $('#sessionIdDisplay');
+    const $debugPanel = $('#debugPanel');
+
+    // ==================== 初始化 ====================
+    
+    // 自动调整输入框高度
+    $messageInput.on('input', function() {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+
+    // 回车发送
+    $messageInput.on('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    // 发送按钮点击
+    $btnSend.on('click', sendMessage);
+
+    // 新建会话
+    $btnNewSession.on('click', function() {
+        newSession();
+    });
+
+    // 清空对话
+    $btnClearChat.on('click', function() {
+        showConfirm('清空对话', '确定要清空当前聊天记录吗？', function() {
+            clearChat();
+        });
+    });
+
+    // ==================== 核心功能 ====================
+
+    function newSession() {
+        currentSessionId = null;
+        $sessionIdDisplay.text('新会话');
+        clearChat();
+        showToast('已创建新会话', 'success');
+    }
+
+    function clearChat() {
+        $chatMessages.html(`
+            <div class="chat-message bot">
+                <div class="message-avatar">
+                    <i class="bi bi-robot"></i>
+                </div>
+                <div class="message-content">
+                    <div class="message-bubble">
+                        <p class="mb-2">您好！我是智能客服助手，有什么可以帮助您的吗？</p>
+                        <p class="mb-0 small text-muted">您可以问我关于产品咨询、订单查询、售后服务、退换货政策、配送信息等问题。</p>
+                    </div>
+                </div>
+            </div>
+        `);
+        $debugPanel.html(`
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-chat-left-text fs-1 mb-3 d-block"></i>
+                <p>发送消息后将显示<br>意图识别、实体提取、检索结果等调试信息</p>
+            </div>
+        `);
+    }
+
+    function sendMessage() {
+        const message = $messageInput.val().trim();
+        if (!message || isLoading) return;
+
+        isLoading = true;
+        $btnSend.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>发送中...');
+
+        // 添加用户消息
+        appendUserMessage(message);
+        $messageInput.val('').css('height', 'auto');
+
+        // 显示打字指示器
+        showTypingIndicator();
+
+        // 发送API请求
+        const requestData = {
+            question: message
+        };
+        if (currentSessionId) {
+            requestData.session_id = currentSessionId;
+        }
+
+        $.ajax({
+            url: '/api/chat/conversation',
+            method: 'POST',
+            data: JSON.stringify(requestData),
+            success: function(res) {
+                removeTypingIndicator();
+                
+                if (res.code === 0) {
+                    const data = res.data;
+                    currentSessionId = data.session_id;
+                    $sessionIdDisplay.text(currentSessionId ? currentSessionId.substring(0, 12) + '...' : '新会话');
+                    
+                    // 添加机器人回复
+                    appendBotMessage(data.answer, data.need_human);
+                    
+                    // 更新调试信息
+                    updateDebugInfo(data);
+                } else {
+                    appendBotMessage('抱歉，处理您的请求时出现错误：' + (res.msg || '未知错误'), false);
+                    showToast(res.msg || '请求失败', 'danger');
+                }
+            },
+            error: function(xhr) {
+                removeTypingIndicator();
+                appendBotMessage('抱歉，网络连接异常，请稍后重试。', false);
+            },
+            complete: function() {
+                isLoading = false;
+                $btnSend.prop('disabled', false).html('<i class="bi bi-send me-1"></i>发送');
+                scrollToBottom();
+                $messageInput.focus();
+            }
+        });
+    }
+
+    function appendUserMessage(text) {
+        const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        const html = `
+            <div class="chat-message user">
+                <div class="message-avatar">
+                    <i class="bi bi-person"></i>
+                </div>
+                <div class="message-content">
+                    <div class="message-bubble">${escapeHtml(text)}</div>
+                    <div class="message-time">${time}</div>
+                </div>
+            </div>
+        `;
+        $chatMessages.append(html);
+        scrollToBottom();
+    }
+
+    function appendBotMessage(text, needHuman) {
+        const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        const humanClass = needHuman ? ' human' : '';
+        let displayText = escapeHtml(text);
+        if (needHuman) {
+            displayText = '🔄 ' + displayText;
+        }
+        const html = `
+            <div class="chat-message bot${humanClass}">
+                <div class="message-avatar">
+                    <i class="bi bi-robot"></i>
+                </div>
+                <div class="message-content">
+                    <div class="message-bubble">${displayText}</div>
+                    <div class="message-time">${time}</div>
+                </div>
+            </div>
+        `;
+        $chatMessages.append(html);
+        scrollToBottom();
+    }
+
+    function showTypingIndicator() {
+        const html = `
+            <div class="chat-message bot" id="typingIndicator">
+                <div class="message-avatar">
+                    <i class="bi bi-robot"></i>
+                </div>
+                <div class="message-content">
+                    <div class="message-bubble">
+                        <div class="typing-indicator">
+                            <span></span><span></span><span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        $chatMessages.append(html);
+        scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+        $('#typingIndicator').remove();
+    }
+
+    function scrollToBottom() {
+        $chatMessages.scrollTop($chatMessages[0].scrollHeight);
+    }
+
+    function updateDebugInfo(data) {
+        const intentName = data.intent_name || '未知';
+        const intent = data.intent || 'unknown';
+        const confidence = data.confidence || 0;
+        const entities = data.entities || [];
+        const retrievalResults = data.retrieval_results || [];
+        const needHuman = data.need_human || false;
+        const slots = data.slots || {};
+
+        let html = '';
+
+        // 基本信息
+        html += `
+            <div class="debug-card" style="border-left-color: #6f42c1;">
+                <div class="debug-card-title">会话信息</div>
+                <div class="small">
+                    <div class="mb-1"><strong>会话ID：</strong><code>${escapeHtml(data.session_id || '-')}</code></div>
+                    <div class="mb-1"><strong>是否追问：</strong>${data.is_follow_up ? '是' : '否'}</div>
+                    <div><strong>转人工：</strong>
+                        <span class="badge ${needHuman ? 'bg-warning text-dark' : 'bg-secondary'}">
+                            ${needHuman ? '需要转人工' : '否'}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // 意图识别结果
+        html += `
+            <div class="debug-card" style="border-left-color: #0d6efd;">
+                <div class="debug-card-title">意图识别</div>
+                <div class="mb-2">
+                    <span class="fw-semibold">${escapeHtml(intentName)}</span>
+                    <span class="text-muted small ms-2">(${escapeHtml(intent)})</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="flex-grow-1 score-bar">
+                        <div class="score-bar-fill" style="width: ${confidence * 100}%"></div>
+                    </div>
+                    <span class="small fw-semibold" style="color: ${confidence > 0.7 ? '#28a745' : confidence > 0.5 ? '#ffc107' : '#dc3545'}">
+                        ${(confidence * 100).toFixed(1)}%
+                    </span>
+                </div>
+            </div>
+        `;
+
+        // 实体提取结果
+        html += `
+            <div class="debug-card" style="border-left-color: #198754;">
+                <div class="debug-card-title">实体提取 (${entities.length}个)</div>
+        `;
+        if (entities.length > 0) {
+            entities.forEach(function(ent) {
+                const typeName = ent.type_name || ent.type || '实体';
+                html += `<span class="entity-tag">${escapeHtml(typeName)}: ${escapeHtml(ent.text)}</span>`;
+            });
+        } else {
+            html += `<span class="text-muted small">未提取到实体</span>`;
+        }
+        html += `</div>`;
+
+        // 槽位信息
+        if (Object.keys(slots).length > 0) {
+            html += `
+                <div class="debug-card" style="border-left-color: #fd7e14;">
+                    <div class="debug-card-title">槽位状态</div>
+                    <div class="small">
+            `;
+            for (const [key, value] of Object.entries(slots)) {
+                const valueStr = value === null || value === undefined ? 
+                    '<span class="text-muted">未填充</span>' : escapeHtml(String(value));
+                html += `<div class="mb-1"><strong>${escapeHtml(key)}：</strong>${valueStr}</div>`;
+            }
+            html += `</div></div>`;
+        }
+
+        // 检索结果
+        html += `
+            <div class="debug-card" style="border-left-color: #dc3545;">
+                <div class="debug-card-title">检索结果 (Top${retrievalResults.length})</div>
+        `;
+        if (retrievalResults.length > 0) {
+            retrievalResults.slice(0, 3).forEach(function(item, idx) {
+                const score = item.combined_score || item.score || item.vector_score || 0;
+                const question = item.question || '未知问题';
+                const answer = item.answer || '';
+                html += `
+                    <div class="retrieval-item">
+                        <div class="retrieval-question">
+                            <span class="badge bg-secondary me-1">${idx + 1}</span>
+                            ${escapeHtml(question)}
+                        </div>
+                        <div class="retrieval-answer">${escapeHtml(truncateText(answer, 80))}</div>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="flex-grow-1 score-bar" style="height: 4px;">
+                                <div class="score-bar-fill" style="width: ${score * 100}%"></div>
+                            </div>
+                            <span class="retrieval-score">${(score * 100).toFixed(1)}%</span>
+                        </div>
+                    </div>
+                `;
+            });
+        } else {
+            html += `<span class="text-muted small">无检索结果</span>`;
+        }
+        html += `</div>`;
+
+        $debugPanel.html(html);
+    }
+});
+</script>
+{% endblock %}

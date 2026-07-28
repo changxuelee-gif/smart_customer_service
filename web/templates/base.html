@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}智能客服系统{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.1/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block style %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <!-- 顶部导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="/">
+                <i class="bi bi-chat-dots me-2"></i>智能客服系统
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">
+                            <i class="bi bi-chat-square-text me-1"></i>对话演示
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-gear me-1"></i>管理后台
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <a class="dropdown-item" href="/admin/dashboard">
+                                    <i class="bi bi-speedometer2 me-2"></i>仪表盘
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="/admin/knowledge">
+                                    <i class="bi bi-book me-2"></i>知识库管理
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="/admin/dialogs">
+                                    <i class="bi bi-clock-history me-2"></i>对话记录
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="/admin/models">
+                                    <i class="bi bi-cpu me-2"></i>模型状态
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item" href="/admin/test">
+                                    <i class="bi bi-code-slash me-2"></i>接口测试
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+                <span class="navbar-text text-white-50">
+                    <i class="bi bi-robot me-1"></i>基于深度学习的智能客服
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要内容区域 -->
+    <main class="flex-grow-1 py-4">
+        <div class="container-fluid">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- 底部页脚 -->
+    <footer class="bg-light py-3 border-top mt-auto">
+        <div class="container-fluid text-center text-muted">
+            <p class="mb-1">
+                <i class="bi bi-chat-dots me-1"></i>
+                <strong>智能客服系统</strong> v1.0.0
+            </p>
+            <p class="mb-0 small">
+                基于BERT的意图识别、命名实体识别与FAQ检索 | 毕业设计项目
+            </p>
+        </div>
+    </footer>
+
+    <!-- jQuery -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <!-- Bootstrap 5 JS Bundle with Popper -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.1/js/bootstrap.bundle.min.js"></script>
+    <!-- 公共JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block script %}{% endblock %}
+
+    <!-- Toast容器 -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+</body>
+</html>
